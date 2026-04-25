@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tuition Tracker & Report</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; }
+        .container { max-width: 400px; margin: auto; }
+        .card { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .counter-box { text-align: center; }
+        .remaining-num { font-size: 50px; font-weight: 800; color: var(--primary); margin: 5px 0; }
+        input[type="date"] { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin: 10px 0; box-sizing: border-box; font-size: 16px; }
+        button { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; width: 100%; cursor: pointer; margin-bottom: 10px; }
+        .btn-pay { background: #10b981; }
+        .btn-report { background: #64748b; margin-top: 10px; }
+        .history-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+        #reportOutput { background: #e2e8f0; padding: 15px; border-radius: 8px; font-family: monospace; white-space: pre-wrap; display: none; margin-top: 10px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <div class="counter-box">
+            <div style="font-size: 12px; color: #64748b; font-weight: bold;">CLASSES LEFT</div>
+            <div class="remaining-num" id="count">4</div>
+        </div>
+        <input type="date" id="classDate">
+        <button onclick="addAttendance()">Mark Attendance</button>
+        <button class="btn-pay" onclick="addPayment()">Log Payment (4 Classes)</button>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0">History</h3>
+        <div id="history"></div>
+        <button class="btn-report" onclick="generateReport()">Generate WhatsApp Report</button>
+        <div id="reportOutput"></div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('classDate').valueAsDate = new Date();
+    let balance = localStorage.getItem('tutBalance') ? parseInt(localStorage.getItem('tutBalance')) : 4;
+    let logs = JSON.parse(localStorage.getItem('tutLogs')) || [];
+
+    function refresh() {
+        document.getElementById('count').innerText = balance;
+        document.getElementById('count').style.color = balance <= 1 ? "#ef4444" : "#2563eb";
+        
+        const histDiv = document.getElementById('history');
+        histDiv.innerHTML = logs.slice(-5).map(item => `
+            <div class="history-item">
+                <span>${item.date}</span>
+                <span style="color:${item.type === 'CLASS' ? '#2563eb' : '#10b981'}; font-weight:bold;">
+                    ${item.type === 'CLASS' ? 'Class Done' : 'PAID'}
+                </span>
+            </div>
+        `).reverse().join('');
+
+        localStorage.setItem('tutBalance', balance);
+        localStorage.setItem('tutLogs', JSON.stringify(logs));
+    }
+
+    function addAttendance() {
+        if(balance > 0) {
+            balance--;
+            logs.push({date: document.getElementById('classDate').value, type: 'CLASS'});
+            refresh();
+        } else { alert("Balance is 0! Add payment first."); }
+    }
+
+    function addPayment() {
+        balance += 4;
+        logs.push({date: document.getElementById('classDate').value, type: 'PAYMENT'});
+        refresh();
+    }
+
+    function generateReport() {
+        const classes = logs.filter(l => l.type === 'CLASS');
+        const payments = logs.filter(l => l.type === 'PAYMENT');
+        
+        let report = `📚 *TUITION REPORT*\n`;
+        report += `Generated on: ${new Date().toLocaleDateString()}\n`;
+        report += `--------------------------\n`;
+        report += `Total Classes Taken: ${classes.length}\n`;
+        report += `Total Payments Made: ${payments.length}\n`;
+        report += `Current Balance: ${balance} classes left\n`;
+        report += `--------------------------\n`;
+        report += `*Last 3 Classes:*\n`;
+        
+        classes.slice(-3).forEach(c => {
+            report += `• ${c.date}\n`;
+        });
+
+        const out = document.getElementById('reportOutput');
+        out.innerText = report;
+        out.style.display = 'block';
+        
+        // Bonus: Auto-copy to clipboard
+        navigator.clipboard.writeText(report).then(() => {
+            alert("Report generated and copied to clipboard! You can now paste it in WhatsApp.");
+        });
+    }
+
+    refresh();
+</script>
+
+</body>
+</html>
